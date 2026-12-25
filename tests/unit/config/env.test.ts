@@ -13,6 +13,12 @@ describe("loadEnv", () => {
       ECOMMERCE_DATABASE_URL: undefined,
       LLM_PROVIDER: undefined,
       LLM_API_KEY: undefined,
+      JWT_SECRET: undefined,
+      JWT_ISSUER: "insight-agent",
+      JWT_AUDIENCE: "insight-agent-api",
+      MAX_AGENT_STEPS: 10,
+      MAX_DATABASE_QUERIES: 10,
+      AGENT_RUN_TIMEOUT_MS: 60000,
     });
   });
 
@@ -82,6 +88,10 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ LLM_PROVIDER: "unknown-provider" })).toThrow(
       /LLM_PROVIDER/
     );
+  });
+
+  it("rejects a weak JWT_SECRET", () => {
+    expect(() => loadEnv({ JWT_SECRET: "too-short" })).toThrow(/JWT_SECRET/);
   });
 
   it("does not leak secret values in validation error messages", () => {
