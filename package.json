@@ -12,6 +12,7 @@
     "start": "node dist/src/server.js",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "db:migrate": "tsx database/scripts/migrate.ts",
     "seed:init-schema": "tsx seed-generator/src/database/initSchema.ts",
     "seed:generate": "tsx seed-generator/src/generate.ts",
     "seed:dry-run": "tsx seed-generator/src/generate.ts --dry-run",
