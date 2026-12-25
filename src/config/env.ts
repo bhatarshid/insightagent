@@ -50,6 +50,19 @@ export const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1, "must not be empty").optional()
   ),
+  GEMINI_MODEL: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1, "must not be empty").default("gemini-2.5-flash")
+  ),
+  LLM_TIMEOUT_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce
+      .number()
+      .int("must be an integer")
+      .min(1000, "must be between 1000 and 120000")
+      .max(120000, "must be between 1000 and 120000")
+      .default(30000)
+  ),
   JWT_SECRET: z.preprocess(
     emptyToUndefined,
     z.string().min(32, "must be at least 32 characters").optional()

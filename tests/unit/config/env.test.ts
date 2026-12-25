@@ -13,6 +13,8 @@ describe("loadEnv", () => {
       ECOMMERCE_DATABASE_URL: undefined,
       LLM_PROVIDER: undefined,
       LLM_API_KEY: undefined,
+      GEMINI_MODEL: "gemini-2.5-flash",
+      LLM_TIMEOUT_MS: 30000,
       JWT_SECRET: undefined,
       JWT_ISSUER: "insight-agent",
       JWT_AUDIENCE: "insight-agent-api",
