@@ -1,0 +1,32 @@
+{
+  "name": "insight-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "InsightAgent — AI-powered business data analysis agent (includes ecommerce seed data generator)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "seed:init-schema": "tsx seed-generator/src/database/initSchema.ts",
+    "seed:generate": "tsx seed-generator/src/generate.ts",
+    "seed:dry-run": "tsx seed-generator/src/generate.ts --dry-run",
+    "seed:reset": "tsx seed-generator/src/generate.ts --reset",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@faker-js/faker": "^9.5.0",
+    "dotenv": "^16.4.7",
+    "pg": "^8.13.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.5",
+    "@types/pg": "^8.11.11",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}
