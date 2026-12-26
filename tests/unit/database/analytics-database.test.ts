@@ -20,6 +20,7 @@ describe("AnalyticsDatabase", () => {
     expect(options.statement_timeout).toBe(3000);
     expect(options.options).toContain("default_transaction_read_only=on");
     expect(options.options).toContain("search_path=ecommerce");
+    expect(options.options).toContain("timezone=UTC");
   });
 
   it("executes parameterized queries and closes cleanly", async () => {

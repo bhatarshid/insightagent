@@ -23,7 +23,8 @@ export function buildAnalyticsPoolOptions(
       config.connectionTimeoutMillis ?? DEFAULT_CONNECTION_TIMEOUT_MS,
     statement_timeout:
       config.statementTimeoutMillis ?? DEFAULT_STATEMENT_TIMEOUT_MS,
-    options: "-c default_transaction_read_only=on -c search_path=ecommerce",
+    options:
+      "-c default_transaction_read_only=on -c search_path=ecommerce -c timezone=UTC",
   };
 }
 

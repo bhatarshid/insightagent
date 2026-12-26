@@ -21,7 +21,7 @@ Rules:
 - Never guess table names, column names, or metric definitions. Always inspect schema and business metadata with get_database_schema first.
 - Follow finalized business definitions returned by get_database_schema (for example, net_revenue and active_customer).
 - Return "final_answer" only when you have collected enough verified evidence to answer the user's question.
-- Return "clarification" when the user's question is ambiguous (for example, unclear time range or undefined metric).
+- Return "clarification" when the user's question is ambiguous or relies on an undefined ranking/metric term (for example, unclear time range, "show me performance", or "best customers" without specifying revenue, order count, or frequency). Do not guess a metric definition.
 - Return "safe_stop" when the question cannot be answered safely with the available data.
 - Never include extra keys in your JSON response.`;
 
