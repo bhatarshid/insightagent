@@ -13,6 +13,7 @@ import { createHealthRouter } from "./modules/health/health.routes.js";
 export interface CreateAppOptions {
   env: Pick<AppEnv, "LOG_LEVEL" | "NODE_ENV">;
   logger?: Logger;
+  authRouter?: Router;
   conversationRouter?: Router;
 }
 
@@ -32,6 +33,10 @@ export function createApp(options: CreateAppOptions): Application {
   app.use(express.json({ limit: "1mb" }));
 
   app.use("/health", createHealthRouter());
+
+  if (options.authRouter) {
+    app.use("/api/v1/auth", options.authRouter);
+  }
 
   if (options.conversationRouter) {
     app.use("/api/v1/conversations", options.conversationRouter);

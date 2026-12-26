@@ -16,6 +16,7 @@ import { MessageRepository } from "./repositories/message.repository.js";
 import { TenantRepository } from "./repositories/tenant.repository.js";
 import { ToolExecutionRepository } from "./repositories/tool-execution.repository.js";
 import { UserRepository } from "./repositories/user.repository.js";
+import { createAuthRouter } from "./routes/auth.routes.js";
 import { createConversationRouter } from "./routes/conversation.routes.js";
 import { AgentMessageService } from "./services/agent-message.service.js";
 import { AgentRunService } from "./services/agent-run.service.js";
@@ -37,6 +38,7 @@ async function startServer(): Promise<void> {
 
   let appDb: AppDatabase | undefined;
   let analyticsDb: AnalyticsDatabase | undefined;
+  let authRouter: Router | undefined;
   let conversationRouter: Router | undefined;
 
   if (env.APP_DATABASE_URL && env.JWT_SECRET) {
@@ -46,12 +48,25 @@ async function startServer(): Promise<void> {
     const conversationRepository = new ConversationRepository(appDb);
     const messageRepository = new MessageRepository(appDb);
 
+    const jwtConfig = {
+      secret: env.JWT_SECRET,
+      issuer: env.JWT_ISSUER,
+      audience: env.JWT_AUDIENCE,
+    };
+
+    if (env.NODE_ENV !== "production") {
+      authRouter = createAuthRouter({
+        jwtConfig,
+        tenantRepository,
+        userRepository,
+      });
+      logger.warn(
+        "Non-production mode: dev auth bootstrap routes mounted at /api/v1/auth"
+      );
+    }
+
     const authMiddleware = createAuthMiddleware({
-      jwtConfig: {
-        secret: env.JWT_SECRET,
-        issuer: env.JWT_ISSUER,
-        audience: env.JWT_AUDIENCE,
-      },
+      jwtConfig,
       tenantRepository,
       userRepository,
     });
@@ -147,7 +162,7 @@ async function startServer(): Promise<void> {
     );
   }
 
-  const app = createApp({ env, logger, conversationRouter });
+  const app = createApp({ env, logger, authRouter, conversationRouter });
 
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "Server started");
