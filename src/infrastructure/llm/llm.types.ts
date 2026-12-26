@@ -25,9 +25,24 @@ export interface GenerateDecisionResponse {
   usage?: TokenUsage;
 }
 
+export interface GenerateTextRequest {
+  systemInstruction: string;
+  messages: LlmMessage[];
+  temperature?: number;
+  maxOutputTokens?: number;
+  timeoutMs?: number;
+}
+
+export interface GenerateTextResponse {
+  text: string;
+  model: string;
+  usage?: TokenUsage;
+}
+
 export interface LLMProvider {
   readonly providerName: string;
   generateDecision(
     request: GenerateDecisionRequest
   ): Promise<GenerateDecisionResponse>;
+  generateText?(request: GenerateTextRequest): Promise<GenerateTextResponse>;
 }

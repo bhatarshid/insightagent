@@ -4,6 +4,8 @@ import { LlmProviderError } from "./llm-errors.js";
 import type {
   GenerateDecisionRequest,
   GenerateDecisionResponse,
+  GenerateTextRequest,
+  GenerateTextResponse,
   LLMProvider,
   TokenUsage,
 } from "./llm.types.js";
@@ -202,6 +204,55 @@ export class GeminiProvider implements LLMProvider {
 
     return {
       decision: validation.decision,
+      model: this.model,
+      ...(usage ? { usage } : {}),
+    };
+  }
+
+  public async generateText(
+    request: GenerateTextRequest
+  ): Promise<GenerateTextResponse> {
+    const timeoutMs = request.timeoutMs ?? this.defaultTimeoutMs;
+    const contents = request.messages.map((message) => ({
+      role: message.role === "assistant" ? ("model" as const) : ("user" as const),
+      parts: [{ text: message.content }],
+    }));
+
+    let response: GeminiGenerateContentResponse;
+
+    try {
+      response = await withTimeout(
+        this.modelsClient.generateContent({
+          model: this.model,
+          contents,
+          config: {
+            systemInstruction: request.systemInstruction,
+            responseMimeType: "text/plain",
+            ...(request.temperature !== undefined
+              ? { temperature: request.temperature }
+              : {}),
+            ...(request.maxOutputTokens !== undefined
+              ? { maxOutputTokens: request.maxOutputTokens }
+              : {}),
+          },
+        }),
+        timeoutMs
+      );
+    } catch (error) {
+      throw mapGeminiError(error);
+    }
+
+    const text = response.text?.trim() ?? "";
+    if (!text) {
+      throw LlmProviderError.invalidResponse(
+        "LLM provider returned an empty text response"
+      );
+    }
+
+    const usage = mapTokenUsage(response.usageMetadata);
+
+    return {
+      text,
       model: this.model,
       ...(usage ? { usage } : {}),
     };

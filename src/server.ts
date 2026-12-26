@@ -1,23 +1,42 @@
 import type { Router } from "express";
 import { createApp } from "./app.js";
 import { getEnv } from "./config/env.js";
+import { AnalyticsDatabase } from "./infrastructure/database/analytics-database.js";
 import { AppDatabase } from "./infrastructure/database/app-database.js";
+import { GeminiProvider } from "./infrastructure/llm/gemini.provider.js";
 import { createLogger } from "./infrastructure/logging/logger.js";
 import { createAuthMiddleware } from "./middleware/auth.middleware.js";
+import { AgentDecisionRepository } from "./repositories/agent-decision.repository.js";
+import { AgentRunRepository } from "./repositories/agent-run.repository.js";
 import { ConversationRepository } from "./repositories/conversation.repository.js";
+import { EvidenceRepository } from "./repositories/evidence.repository.js";
+import { FindingEvidenceRepository } from "./repositories/finding-evidence.repository.js";
+import { FindingRepository } from "./repositories/finding.repository.js";
 import { MessageRepository } from "./repositories/message.repository.js";
 import { TenantRepository } from "./repositories/tenant.repository.js";
+import { ToolExecutionRepository } from "./repositories/tool-execution.repository.js";
 import { UserRepository } from "./repositories/user.repository.js";
 import { createConversationRouter } from "./routes/conversation.routes.js";
+import { AgentMessageService } from "./services/agent-message.service.js";
+import { AgentRunService } from "./services/agent-run.service.js";
+import { loadBusinessMetadata } from "./services/business-metadata.loader.js";
+import { ConversationContextLoader } from "./services/conversation-context.loader.js";
 import { ConversationService } from "./services/conversation.service.js";
+import { EvidenceFindingService } from "./services/evidence-finding.service.js";
+import { FinalizerService } from "./services/finalizer.service.js";
+import { SchemaInspectorService } from "./services/schema-inspector.service.js";
+import { SqlValidatorService } from "./services/sql-validator.service.js";
+import { createExecuteReadonlyQueryTool } from "./tools/database/execute-readonly-query.tool.js";
+import { createGetDatabaseSchemaTool } from "./tools/schema/get-database-schema.tool.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-function startServer(): void {
+async function startServer(): Promise<void> {
   const env = getEnv();
   const logger = createLogger(env);
 
   let appDb: AppDatabase | undefined;
+  let analyticsDb: AnalyticsDatabase | undefined;
   let conversationRouter: Router | undefined;
 
   if (env.APP_DATABASE_URL && env.JWT_SECRET) {
@@ -42,9 +61,85 @@ function startServer(): void {
       messageRepository,
     });
 
+    let agentMessageService: AgentMessageService | undefined;
+
+    if (env.ECOMMERCE_DATABASE_URL && env.LLM_API_KEY) {
+      analyticsDb = new AnalyticsDatabase(
+        { connectionString: env.ECOMMERCE_DATABASE_URL },
+        logger
+      );
+      const businessMetadata = await loadBusinessMetadata();
+      const schemaInspector = new SchemaInspectorService(analyticsDb);
+      const sqlValidator = new SqlValidatorService();
+      const llmProvider = new GeminiProvider({
+        apiKey: env.LLM_API_KEY,
+        model: env.GEMINI_MODEL,
+        defaultTimeoutMs: env.LLM_TIMEOUT_MS,
+      });
+
+      const tools = {
+        getDatabaseSchema: createGetDatabaseSchemaTool({
+          schemaInspector,
+          businessMetadata,
+        }),
+        executeReadonlyQuery: createExecuteReadonlyQueryTool({
+          analyticsDb,
+          sqlValidator,
+        }),
+      };
+
+      const agentRunRepository = new AgentRunRepository(appDb);
+      const agentDecisionRepository = new AgentDecisionRepository(appDb);
+      const toolExecutionRepository = new ToolExecutionRepository(appDb);
+      const evidenceRepository = new EvidenceRepository(appDb);
+      const findingRepository = new FindingRepository(appDb);
+      const findingEvidenceRepository = new FindingEvidenceRepository(appDb);
+
+      const evidenceFindingService = new EvidenceFindingService({
+        evidenceRepository,
+        findingRepository,
+        findingEvidenceRepository,
+      });
+
+      const contextLoader = new ConversationContextLoader({
+        conversationRepository,
+        messageRepository,
+      });
+
+      const agentRunService = new AgentRunService({
+        llmProvider,
+        tools,
+        contextLoader,
+        agentRunRepository,
+        agentDecisionRepository,
+        toolExecutionRepository,
+        evidenceFindingService,
+      });
+
+      const finalizerService = new FinalizerService({ llmProvider });
+
+      agentMessageService = new AgentMessageService({
+        conversationService,
+        messageRepository,
+        agentRunRepository,
+        agentRunService,
+        finalizerService,
+        budget: {
+          maxAgentSteps: env.MAX_AGENT_STEPS,
+          maxDatabaseQueries: env.MAX_DATABASE_QUERIES,
+          timeoutMs: env.AGENT_RUN_TIMEOUT_MS,
+        },
+      });
+    } else {
+      logger.warn(
+        "ECOMMERCE_DATABASE_URL or LLM_API_KEY is not set; POST messages agent execution is disabled"
+      );
+    }
+
     conversationRouter = createConversationRouter({
       authMiddleware,
       conversationService,
+      agentMessageService,
     });
   } else {
     logger.warn(
@@ -79,6 +174,9 @@ function startServer(): void {
         if (appDb) {
           await appDb.close();
         }
+        if (analyticsDb) {
+          await analyticsDb.close();
+        }
         clearTimeout(forceExitTimer);
         if (err) {
           logger.error({ err }, "Error while closing HTTP server");
@@ -96,11 +194,9 @@ function startServer(): void {
   process.on("SIGTERM", () => shutdown("SIGTERM"));
 }
 
-try {
-  startServer();
-} catch (error) {
+startServer().catch((error: unknown) => {
   console.error(
     error instanceof Error ? error.message : "Failed to start server"
   );
   process.exit(1);
-}
+});

@@ -5,12 +5,14 @@ import {
   ValidationError,
 } from "../common/errors/app-error.js";
 import type { AuthenticatedUser } from "../middleware/auth.middleware.js";
+import type { AgentMessageService } from "../services/agent-message.service.js";
 import type { ConversationService } from "../services/conversation.service.js";
 import {
   conversationIdParamSchema,
   createConversationSchema,
   listConversationsQuerySchema,
   listMessagesQuerySchema,
+  sendMessageSchema,
 } from "../validators/conversation.validator.js";
 
 function requireAuth(req: Request): AuthenticatedUser {
@@ -38,7 +40,8 @@ function parseOrThrow<TSchema extends z.ZodTypeAny>(
 }
 
 export function createConversationController(
-  conversationService: ConversationService
+  conversationService: ConversationService,
+  agentMessageService?: AgentMessageService
 ) {
   return {
     create: async (
@@ -152,6 +155,32 @@ export function createConversationController(
             count: messages.length,
           },
         });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    sendMessage: async (
+      req: Request,
+      res: Response,
+      next: NextFunction
+    ): Promise<void> => {
+      try {
+        const auth = requireAuth(req);
+        if (!agentMessageService) {
+          throw new Error("Agent message service is not configured");
+        }
+
+        const params = parseOrThrow(conversationIdParamSchema, req.params);
+        const body = parseOrThrow(sendMessageSchema, req.body);
+
+        const result = await agentMessageService.handleUserMessage(
+          auth,
+          params.conversationId,
+          body.content
+        );
+
+        res.status(201).json({ data: result });
       } catch (error) {
         next(error);
       }
