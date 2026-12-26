@@ -1,0 +1,19 @@
+version: 1
+schema: ecommerce
+
+metrics:
+  - id: net_revenue
+    name: Net Revenue
+    definition: Sum of orders.total_amount for delivered orders minus refunds associated with those delivered orders. All amounts use a single consistent currency.
+    tables:
+      - ecommerce.orders
+      - ecommerce.payments
+    guidance: Filter orders to status = 'delivered' (excluding cancelled, pending, confirmed, processing, and shipped orders). Aggregate SUM(refunded_amount) from payments where status = 'succeeded' grouped by order_id before joining to orders via order_id, so order totals are never multiplied by multiple payment attempts.
+
+  - id: active_customer
+    name: Active Customer
+    definition: A customer with at least one delivered order.
+    tables:
+      - ecommerce.customers
+      - ecommerce.orders
+    guidance: Count distinct customers who have at least one order with status = 'delivered'. Use COUNT(DISTINCT customer_id) or an EXISTS subquery on ecommerce.orders to avoid duplicate counting when joining orders.

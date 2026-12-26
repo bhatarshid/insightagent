@@ -1,0 +1,36 @@
+version: 1
+schema: ecommerce
+
+rules:
+  - id: single_currency
+    description: All monetary amounts in the ecommerce schema use a single consistent currency.
+  - id: delivered_orders_threshold
+    description: Finalized revenue includes only orders with status 'delivered', minus refunds associated with those delivered orders. Orders with status 'cancelled', 'pending', 'confirmed', 'processing', or 'shipped' are excluded from finalized revenue. Only orders with status 'delivered' count toward the active customer definition.
+  - id: payment_attempts_and_refunds
+    description: An order can have multiple payment attempts (pending, failed, or succeeded). Refunds are recorded in payments.refunded_amount on succeeded payments only and never exceed the original payment amount.
+  - id: succeeded_payments_only
+    description: Only payment attempts with status 'succeeded' contribute to successful payment amounts. Payment attempts with status 'pending' or 'failed' must not contribute to collected revenue.
+  - id: refund_aggregation_before_join
+    description: payments.refunded_amount is an aggregate refund amount per succeeded payment record. Aggregate refunded_amount at the payment or order level before joining with order_items to prevent duplicating refund amounts across line items.
+  - id: historical_unit_price
+    description: Use order_items.unit_price (not products.price) when analyzing historical order item pricing, since products.price reflects the current catalog price.
+
+tableGuidance:
+  customers:
+    meaning: Customer accounts and profile information.
+    joinGuidance: Join to orders using customers.id = orders.customer_id.
+  categories:
+    meaning: Product categories used to organize the catalog.
+    joinGuidance: Join to products using categories.id = products.category_id.
+  products:
+    meaning: Product catalog with current prices and SKUs.
+    joinGuidance: Join to categories via products.category_id and to order_items via products.id = order_items.product_id.
+  orders:
+    meaning: Customer orders with lifecycle status and financial summary totals.
+    joinGuidance: Join to customers via orders.customer_id, to order_items via orders.id = order_items.order_id, and to payments via orders.id = payments.order_id.
+  order_items:
+    meaning: Line items purchased within each order, capturing historical selling price.
+    joinGuidance: Join to orders via order_items.order_id and to products via order_items.product_id.
+  payments:
+    meaning: Payment attempts and aggregate refund amounts for orders.
+    joinGuidance: Join to orders via payments.order_id = orders.id.
